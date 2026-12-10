@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel do Aluno — Trabalhos em Equipe 🎒</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center">
+  <header class="text-center max-w-3xl w-full mb-5">
+    <div class="inline-block bg-yellow-400 text-yellow-950 font-black px-4 py-1 rounded-full text-sm uppercase tracking-wide shadow-md mb-2">
+      ⭐ Plataforma de Trabalhos em Equipe ⭐
+    </div>
+    <h1 class="text-3xl md:text-5xl font-black text-purple-800 font-comic drop-shadow-md">
+      Painel do Aluno 🎒
+    </h1>
+    <p class="text-gray-700 font-bold text-sm md:text-base mt-1">
+      Entre com seu nome e série, escolha sua disciplina e equipe, e desenvolva o trabalho com seus colegas.
+    </p>
+  </header>
+
+  <main class="max-w-4xl w-full glass-card rounded-3xl p-5 md:p-8 relative">
+
+    <!-- ============ TELA: LOGIN ============ -->
+    <section id="screen-login" class="space-y-5 max-w-lg mx-auto py-2">
+      <div class="text-center">
+        <span class="text-5xl">🛡️</span>
+        <h2 class="text-2xl md:text-3xl font-extrabold text-indigo-700 font-comic mt-2">Identificação do Aluno</h2>
+        <p class="text-gray-600 text-sm">Digite seu nome e a série que você está estudando.</p>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="field-label" for="login-name"><i class="fa-solid fa-user"></i> Seu nome completo:</label>
+          <input type="text" id="login-name" class="input-field" placeholder="Ex: Maria Souza da Silva" autocomplete="name">
+        </div>
+        <div>
+          <label class="field-label" for="login-series"><i class="fa-solid fa-graduation-cap"></i> Série / Ano que estuda:</label>
+          <select id="login-series" class="input-field"></select>
+        </div>
+      </div>
+      <p id="login-error" class="text-red-500 text-xs font-bold hidden"></p>
+      <button id="login-btn" class="btn btn-primary w-full"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+      <div class="text-center">
+        <button id="to-register" class="text-indigo-700 text-sm font-bold underline">Ainda não sou cadastrado — Fazer cadastro</button>
+      </div>
+      <div class="text-center text-xs text-gray-500 pt-2 space-x-3">
+        <a href="professor.html" class="font-bold text-purple-600 underline"><i class="fa-solid fa-chalkboard-user"></i> Área do Professor</a>
+        <a href="admin.html" class="font-bold text-gray-600 underline"><i class="fa-solid fa-lock"></i> Administração</a>
+      </div>
+    </section>
+
+    <!-- ============ TELA: CADASTRO ============ -->
+    <section id="screen-register" class="hidden space-y-4 max-w-lg mx-auto py-2">
+      <div class="text-center">
+        <span class="text-5xl">📝</span>
+        <h2 class="text-2xl font-extrabold text-indigo-700 font-comic mt-2">Cadastro do Aluno</h2>
+        <p class="text-gray-600 text-sm">Preencha seus dados para entrar na plataforma pela primeira vez.</p>
+      </div>
+      <div>
+        <label class="field-label" for="reg-name"><i class="fa-solid fa-user"></i> Nome completo:</label>
+        <input type="text" id="reg-name" class="input-field" placeholder="Nome e sobrenome">
+      </div>
+      <div>
+        <label class="field-label" for="reg-school"><i class="fa-solid fa-school"></i> Escola que estuda:</label>
+        <input type="text" id="reg-school" class="input-field" placeholder="Ex: Escola Municipal João Paulo II">
+      </div>
+      <div>
+        <label class="field-label" for="reg-series"><i class="fa-solid fa-graduation-cap"></i> Série que estuda:</label>
+        <select id="reg-series" class="input-field"></select>
+      </div>
+      <div>
+        <label class="field-label" for="reg-email"><i class="fa-solid fa-envelope"></i> Seu e-mail:</label>
+        <input type="email" id="reg-email" class="input-field" placeholder="voce@email.com" autocomplete="email">
+      </div>
+      <p id="reg-error" class="text-red-500 text-xs font-bold hidden"></p>
+      <button id="reg-btn" class="btn btn-green w-full"><i class="fa-solid fa-user-plus"></i> Cadastrar e entrar</button>
+      <div class="text-center">
+        <button id="to-login" class="text-indigo-700 text-sm font-bold underline">← Voltar para o login</button>
+      </div>
+    </section>
+
+    <!-- ============ TELA: ESCOLHA DA DISCIPLINA / TRABALHO ============ -->
+    <section id="screen-works" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl md:text-2xl font-black text-purple-900 font-comic">Olá, <span id="works-student-name">aluno</span>! 👋</h2>
+          <p class="text-xs text-gray-500">Escolha o trabalho da sua disciplina. Cada aluno escolhe uma única equipe.</p>
+        </div>
+        <button id="student-logout" class="btn btn-gray btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+      </div>
+
+      <div id="my-team-banner" class="hidden bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 space-y-2"></div>
+
+      <div>
+        <h3 class="font-black text-lg text-purple-900 font-comic mb-2"><i class="fa-solid fa-book-open"></i> Trabalhos disponíveis</h3>
+        <div id="works-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        <p id="works-empty" class="hidden text-sm text-gray-500 italic bg-gray-50 rounded-xl p-4 text-center">
+          Nenhum trabalho aberto no momento. Quando o professor criar um trabalho, ele aparecerá aqui.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ TELA: ESCOLHA DA EQUIPE ============ -->
+    <section id="screen-teams" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button id="teams-back" class="btn btn-gray btn-sm"><i class="fa-solid fa-arrow-left"></i> Voltar aos trabalhos</button>
+        <span id="teams-count" class="text-xs font-bold text-gray-500"></span>
+      </div>
+      <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-4 space-y-2">
+        <h3 id="work-title" class="font-black text-purple-900 text-lg"></h3>
+        <p id="work-subject" class="text-sm font-bold text-purple-700"></p>
+        <div id="work-deadline" class="banner-deadline text-xs"></div>
+        <details class="text-xs text-gray-700">
+          <summary class="font-bold cursor-pointer text-purple-800">Critérios de avaliação do professor</summary>
+          <p id="work-criteria" class="mt-2 bg-white p-3 rounded-xl border border-purple-100 whitespace-pre-line"></p>
+        </details>
+      </div>
+      <div>
+        <h3 class="font-black text-lg text-purple-900 font-comic mb-2"><i class="fa-solid fa-users"></i> Escolha uma equipe (só pode escolher uma vez)</h3>
+        <div id="teams-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ============ TELA: AGUARDAR EQUIPE COMPLETA ============ -->
+    <section id="screen-wait" class="hidden space-y-5 text-center max-w-lg mx-auto py-4">
+      <span class="text-6xl inline-block">⏳</span>
+      <h2 class="text-2xl font-black text-amber-700 font-comic">Sua equipe ainda não está completa</h2>
+      <p class="text-gray-700 text-sm font-semibold">
+        O trabalho só pode ser aberto quando a equipe atingir o número de integrantes definido pelo professor.
+        Aguarde os colegas entrarem na mesma equipe. Você <b>não pode trocar de equipe</b> depois de escolher.
+      </p>
+      <div class="bg-white rounded-2xl border-2 border-amber-200 p-4 text-left space-y-2">
+        <p class="font-black text-amber-800" id="wait-team-name"></p>
+        <div id="wait-members" class="flex flex-wrap gap-1"></div>
+        <div>
+          <div class="flex justify-between text-[11px] font-bold text-gray-500 mb-1"><span>Integrantes</span><span id="wait-count"></span></div>
+          <div class="w-full h-3 bg-gray-100 rounded-full overflow-hidden"><div id="wait-bar" class="h-3 bg-amber-400 rounded-full" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="flex justify-center gap-2 flex-wrap">
+        <button id="wait-refresh" class="btn btn-primary btn-sm"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+        <button id="wait-open" class="btn btn-green btn-sm hidden"><i class="fa-solid fa-file-pen"></i> Abrir meu trabalho</button>
+        <button id="wait-logout" class="btn btn-gray btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/portal.js"></script>
+</body>
+</html>
