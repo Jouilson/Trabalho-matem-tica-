@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administração Geral — Trabalhos em Equipe 🔐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center">
+  <header class="text-center max-w-3xl w-full mb-5">
+    <div class="inline-block bg-gray-800 text-white font-black px-4 py-1 rounded-full text-sm uppercase tracking-wide shadow-md mb-2">
+      🔐 Acesso Restrito — Administração
+    </div>
+    <h1 class="text-3xl md:text-4xl font-black text-gray-900 font-comic drop-shadow-md">Visão Geral do Sistema</h1>
+    <p class="text-gray-700 font-bold text-sm mt-1">Acompanhe todos os professores, trabalhos e equipes da plataforma.</p>
+  </header>
+
+  <main class="w-full max-w-5xl glass-card rounded-3xl p-5 md:p-7 space-y-5">
+
+    <!-- ============ LOGIN ADMIN ============ -->
+    <section id="screen-login" class="max-w-md mx-auto space-y-4 py-4">
+      <div class="text-center">
+        <span class="text-5xl">🛡️</span>
+        <h2 class="text-2xl font-extrabold text-gray-900 font-comic mt-2">Login do Administrador</h2>
+        <p class="text-gray-600 text-sm">Use o e-mail e a senha provisória cadastrados pela equipe de suporte.</p>
+      </div>
+      <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-xs text-blue-900 font-semibold">
+        <i class="fa-solid fa-info-circle"></i> Novos administradores só são cadastrados pela equipe de suporte do aplicativo, usando a chave <code>SUPPORT_KEY</code> do servidor.
+      </div>
+      <div>
+        <label class="field-label" for="ad-email"><i class="fa-solid fa-envelope"></i> E-mail do administrador:</label>
+        <input type="email" id="ad-email" class="input-field" placeholder="admin@suporte.com" autocomplete="email">
+      </div>
+      <div>
+        <label class="field-label" for="ad-password"><i class="fa-solid fa-key"></i> Senha provisória:</label>
+        <input type="password" id="ad-password" class="input-field" placeholder="Senha de acesso" autocomplete="current-password">
+      </div>
+      <p id="ad-error" class="text-red-500 text-xs font-bold hidden"></p>
+      <button id="ad-btn" class="btn btn-primary w-full"><i class="fa-solid fa-right-to-bracket"></i> Entrar na Administração</button>
+      <p class="text-center text-xs text-gray-500"><a href="index.html" class="font-bold underline">← Área dos alunos</a> · <a href="professor.html" class="font-bold underline">Área do professor</a></p>
+    </section>
+
+    <!-- ============ VISÃO GERAL ============ -->
+    <section id="screen-overview" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl md:text-2xl font-black text-gray-900 font-comic">Painel administrativo</h2>
+          <p class="text-xs text-gray-500">Visibilidade total dos conteúdos de professores e alunos.</p>
+        </div>
+        <button id="ad-logout" class="btn btn-red btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+      </div>
+
+      <div id="summary-cards" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+
+      <div>
+        <h3 class="font-black text-lg text-gray-900 font-comic mb-2"><i class="fa-solid fa-chalkboard-user"></i> Professores cadastrados</h3>
+        <div id="professors-list" class="grid md:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div>
+        <h3 class="font-black text-lg text-gray-900 font-comic mb-2"><i class="fa-solid fa-file-lines"></i> Trabalhos e equipes</h3>
+        <div id="works-list" class="space-y-4"></div>
+      </div>
+
+      <div id="team-detail" class="hidden bg-white rounded-2xl border-4 border-gray-300 p-4 space-y-3"></div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

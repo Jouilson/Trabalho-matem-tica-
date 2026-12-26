@@ -19,7 +19,65 @@ const io = new Server(server, { cors: { origin: '*' } });
 const PORT = process.env.PORT || 3000;
 const SUPPORT_KEY = process.env.SUPPORT_KEY || '';
 
+// Área de suporte separada (página /suporte.html), credenciais próprias e
+// estritas, sem vínculo com os logins de aluno, professor ou administrador.
+const SUPPORT_USER = (process.env.SUPPORT_USER || 'suporte').trim().toLowerCase();
+const SUPPORT_PASSWORD = process.env.SUPPORT_PASSWORD || '';
+const SUPPORT_SESSION_MS = 12 * 60 * 60 * 1000;
+const SUPPORT_MAX_FAILS = 5;
+const SUPPORT_LOCK_MS = 15 * 60 * 1000;
+
+// ---------- Funções controláveis pela equipe de suporte (master) ----------
+// Cada flag liga/desliga uma função do app; o servidor é a autoridade final
+// (a interface apenas avisa e bloqueia os controles correspondentes).
+const FEATURE_DEFS = [
+  { key: 'studentRegister', label: 'Cadastro de novos alunos', hint: 'Criação de conta na página inicial.' },
+  { key: 'studentLogin', label: 'Login de alunos', hint: 'Entrada de alunos já cadastrados.' },
+  { key: 'professorRegister', label: 'Cadastro de professores', hint: 'Novo professor criando conta.' },
+  { key: 'professorRecovery', label: 'Recuperação de senha do professor', hint: 'Envio de código por e-mail.' },
+  { key: 'teamJoin', label: 'Entrada em equipes', hint: 'Aluno entra em uma equipe.' },
+  { key: 'saveWork', label: 'Edição e salvamento do texto', hint: 'Editor colaborativo do trabalho.' },
+  { key: 'submitWork', label: 'Envio do trabalho ao professor', hint: 'Botão de finalizar e enviar.' },
+  { key: 'assistantAI', label: 'Assistente de pesquisa (IA)', hint: 'Perguntas ao orientador da equipe.' },
+  { key: 'teamChat', label: 'Bate-papo da equipe', hint: 'Mensagens em tempo real entre integrantes.' },
+  { key: 'workCreation', label: 'Criação de trabalhos pelo professor', hint: 'Propor novo trabalho e gerar exemplos.' }
+];
+const DEFAULT_FEATURES = Object.fromEntries(FEATURE_DEFS.map((f) => [f.key, true]));
+
+async function getFeatures() {
+  const saved = await store.getSetting('features', {});
+  const base = typeof saved === 'object' && saved ? saved : {};
+  return { ...DEFAULT_FEATURES, ...base };
+}
+
+function featureBlocked(res, label) {
+  return res.status(403).json({ ok: false, error: `A função "${label}" está temporariamente desativada pela equipe de gestão.` });
+}
+
 app.use(express.json({ limit: '5mb' }));
+
+// Cabeçalhos de segurança globais: não indexar, não permitir iframe, sem
+// vazamento de referenciador e sem interpretar MIME desconhecido.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  next();
+});
+
+// Página reservada do suporte: fora da navegação do app, sem cache e sem indexação.
+const supportPagePath = ['public', 'Public']
+  .map((dirName) => path.join(__dirname, dirName, 'suporte.html'))
+  .find((filePath) => fs.existsSync(filePath));
+if (supportPagePath) {
+  app.get(['/suporte', '/suporte.html'], (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  }, (req, res) => res.sendFile(supportPagePath));
+}
+
 // Aceita tanto a pasta padronizada `public/` quanto `Public/` (uploads feitos
 // pelo navegador podem manter a letra maiúscula; o Render usa Linux, sensível
 // a maiúsculas, por isso servimos a pasta que existir).
@@ -31,6 +89,8 @@ app.use(express.json({ limit: '5mb' }));
 // ---------- Sessões e recuperação (em memória por processo) ----------
 const profSessions = new Map();
 const admSessions = new Map();
+const supportSessions = new Map();
+const supportFails = new Map();
 const recoveryCodes = new Map();
 
 const SESSION_MS = 24 * 60 * 60 * 1000;
@@ -68,6 +128,34 @@ function requireAdmin(req, res, next) {
   }
   req.admin = session;
   next();
+}
+
+// ---------- Área reservada da equipe de suporte ----------
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  if (ba.length === 0 || ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function requireSupport(req, res, next) {
+  const token = readCookie(req, 'support_token');
+  const session = token && supportSessions.get(token);
+  if (!session || session.exp < Date.now()) {
+    if (token) supportSessions.delete(token);
+    return res.status(401).json({ ok: false, error: 'Acesso de suporte não autenticado. Faça login na área reservada.' });
+  }
+  req.support = session;
+  next();
+}
+
+function isSecureRequest(req) {
+  return req.secure || String(req.headers['x-forwarded-proto'] || '').startsWith('https');
 }
 
 // Senha do professor: 6 a 8 caracteres, com maiúscula, minúscula, número e símbolo.
@@ -250,10 +338,28 @@ app.get('/api/health', async (req, res) => {
   res.json({ ok: true, mode: store.usingPg ? 'postgres' : 'memoria-desenvolvimento' });
 });
 
+// Marca da escola + funções ativas, usados pelas páginas públicas (sem segredos).
+app.get('/api/settings/public', async (req, res) => {
+  try {
+    const [schoolName, logo, features] = await Promise.all([
+      store.getSetting('schoolName', ''),
+      store.getSetting('schoolLogo', ''),
+      getFeatures()
+    ]);
+    res.json({ ok: true, schoolName: schoolName || '', logo: logo || '', features });
+  } catch (err) {
+    console.error('public settings:', err);
+    res.status(500).json({ ok: false, features: DEFAULT_FEATURES });
+  }
+});
+
 // ================= ALUNOS =================
 
 app.post('/api/student/register', async (req, res) => {
   try {
+    if ((await getFeatures()).studentRegister === false) {
+      return featureBlocked(res, 'Cadastro de novos alunos');
+    }
     const fullName = String(req.body?.fullName || '').trim().slice(0, 120);
     const school = String(req.body?.school || '').trim().slice(0, 120);
     const series = String(req.body?.series || '').trim();
@@ -278,6 +384,9 @@ app.post('/api/student/register', async (req, res) => {
 
 app.post('/api/student/login', async (req, res) => {
   try {
+    if ((await getFeatures()).studentLogin === false) {
+      return featureBlocked(res, 'Login de alunos');
+    }
     const name = String(req.body?.name || '').trim();
     const series = String(req.body?.series || '').trim();
     if (!name || !series) return res.status(400).json({ ok: false, registered: false, error: 'Informe o nome e a série.' });
@@ -334,6 +443,9 @@ app.post('/api/teams/join', async (req, res) => {
 
     if (!student || !work || !team || team.workId !== workId) {
       return res.status(404).json({ ok: false, error: 'Dados inválidos.' });
+    }
+    if ((await getFeatures()).teamJoin === false) {
+      return featureBlocked(res, 'Entrada em equipes');
     }
 
     const existing = await store.getMembership(studentId);
@@ -423,6 +535,9 @@ app.post('/api/teams/:id/save', async (req, res) => {
   try {
     const found = await requireTeamMember(req, res);
     if (!found) return;
+    if ((await getFeatures()).saveWork === false) {
+      return featureBlocked(res, 'Edição e salvamento do texto');
+    }
     const { team, work } = found;
     if (team.finished) return res.status(403).json({ ok: false, error: 'Este trabalho já foi enviado e não pode mais ser editado.' });
     if (team.members.length < work.membersPerTeam) return res.status(403).json({ ok: false, error: 'A equipe ainda não está completa.' });
@@ -453,6 +568,9 @@ app.post('/api/teams/:id/title', async (req, res) => {
 
 app.post('/api/teams/:id/ai', async (req, res) => {
   try {
+    if ((await getFeatures()).assistantAI === false) {
+      return featureBlocked(res, 'Assistente de pesquisa (IA)');
+    }
     const found = await requireTeamMember(req, res);
     if (!found) return;
     const entries = Array.isArray(req.body?.entries) ? req.body.entries.slice(-200) : [];
@@ -466,6 +584,9 @@ app.post('/api/teams/:id/ai', async (req, res) => {
 
 app.post('/api/teams/:id/ai/ask', async (req, res) => {
   try {
+    if ((await getFeatures()).assistantAI === false) {
+      return featureBlocked(res, 'Assistente de pesquisa (IA)');
+    }
     const found = await requireTeamMember(req, res);
     if (!found) return;
     const { team, work } = found;
@@ -496,6 +617,9 @@ app.post('/api/teams/:id/submit', async (req, res) => {
   try {
     const found = await requireTeamMember(req, res);
     if (!found) return;
+    if ((await getFeatures()).submitWork === false) {
+      return featureBlocked(res, 'Envio do trabalho ao professor');
+    }
     const { team, work } = found;
     const professor = await store.getProfessor(work.professorEmail);
 
@@ -541,6 +665,9 @@ app.post('/api/teams/:id/submit', async (req, res) => {
 
 app.post('/api/professor/register', async (req, res) => {
   try {
+    if ((await getFeatures()).professorRegister === false) {
+      return featureBlocked(res, 'Cadastro de professores');
+    }
     const fullName = String(req.body?.fullName || '').trim().slice(0, 120);
     const school = String(req.body?.school || '').trim().slice(0, 120);
     const discipline = String(req.body?.discipline || '').trim();
@@ -597,6 +724,9 @@ app.post('/api/professor/login', async (req, res) => {
 
 app.post('/api/professor/recovery', async (req, res) => {
   try {
+    if ((await getFeatures()).professorRecovery === false) {
+      return featureBlocked(res, 'Recuperação de senha do professor');
+    }
     const email = String(req.body?.email || '').trim().toLowerCase();
     const professor = await store.getProfessor(email);
     if (!professor) return res.status(404).json({ ok: false, error: 'E-mail não cadastrado para professor.' });
@@ -701,6 +831,9 @@ app.get('/api/professor/me', requireProfessor, async (req, res) => {
 
 app.post('/api/ai/proposals', async (req, res) => {
   try {
+    if ((await getFeatures()).workCreation === false) {
+      return featureBlocked(res, 'Criação de trabalhos pelo professor');
+    }
     const discipline = String(req.body?.discipline || '').trim();
     const subject = String(req.body?.subject || '').trim();
     if (!DISCIPLINES[discipline]) return res.status(400).json({ ok: false, error: 'Selecione uma disciplina.' });
@@ -720,6 +853,9 @@ app.post('/api/ai/proposals', async (req, res) => {
 
 app.post('/api/works', requireProfessor, async (req, res) => {
   try {
+    if ((await getFeatures()).workCreation === false) {
+      return featureBlocked(res, 'Criação de trabalhos pelo professor');
+    }
     const discipline = String(req.body?.discipline || '').trim();
     const subject = String(req.body?.subject || '').trim();
     const teamCount = Number(req.body?.teamCount);
@@ -836,22 +972,226 @@ app.post('/api/admin/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-// Cadastro de administrador exclusivo da equipe de suporte (protegido por SUPPORT_KEY).
+// ---------- Login da equipe de suporte (página reservada /suporte.html) ----------
+app.post('/api/support/login', async (req, res) => {
+  if (!SUPPORT_PASSWORD) {
+    return res.status(503).json({ ok: false, error: 'Área de suporte desativada: configure SUPPORT_PASSWORD no servidor.' });
+  }
+  const user = String(req.body?.user || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  const key = `${clientIp(req)}:${user}`;
+  const fail = supportFails.get(key);
+  if (fail && fail.until > Date.now()) {
+    const mins = Math.ceil((fail.until - Date.now()) / 60000);
+    return res.status(429).json({ ok: false, error: `Muitas tentativas consecutivas. Tente novamente em ${mins} minuto(s).` });
+  }
+
+  const ok = safeEqual(user, SUPPORT_USER) && safeEqual(password, SUPPORT_PASSWORD);
+  if (!ok) {
+    const count = (fail?.count || 0) + 1;
+    const locked = count >= SUPPORT_MAX_FAILS;
+    supportFails.set(key, { count, until: locked ? Date.now() + SUPPORT_LOCK_MS : (fail?.until || 0) });
+    const remaining = Math.max(0, SUPPORT_MAX_FAILS - count);
+    return res.status(401).json({ ok: false, error: 'Credenciais de suporte inválidas.', remaining });
+  }
+
+  supportFails.delete(key);
+  const token = crypto.randomBytes(32).toString('hex');
+  supportSessions.set(token, { user: SUPPORT_USER, exp: Date.now() + SUPPORT_SESSION_MS });
+  const secure = isSecureRequest(req) ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `support_token=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${secure}`);
+  res.json({ ok: true });
+});
+
+app.post('/api/support/logout', (req, res) => {
+  const token = readCookie(req, 'support_token');
+  if (token) supportSessions.delete(token);
+  res.setHeader('Set-Cookie', 'support_token=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+  res.json({ ok: true });
+});
+
+// Cadastro de administrador aceito por duas vias: chave de suporte (script
+// CLI, header x-support-key) ou sessão autenticada na página reservada.
 app.post('/api/support/admins', async (req, res) => {
-  if (!SUPPORT_KEY) return res.status(501).json({ ok: false, error: 'SUPPORT_KEY não configurado no servidor.' });
-  if (req.headers['x-support-key'] !== SUPPORT_KEY) {
-    return res.status(403).json({ ok: false, error: 'Chave de suporte inválida.' });
+  const authorizedByKey = Boolean(SUPPORT_KEY) && req.headers['x-support-key'] === SUPPORT_KEY;
+  const token = readCookie(req, 'support_token');
+  const session = token && supportSessions.get(token);
+  const authorizedBySession = Boolean(session && session.exp > Date.now());
+  if (!authorizedByKey && !authorizedBySession) {
+    return res.status(403).json({ ok: false, error: 'Acesso de suporte não autorizado.' });
   }
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'E-mail inválido.' });
-    if (password.length < 6) return res.status(400).json({ ok: false, error: 'A senha provisória deve ter pelo menos 6 caracteres.' });
+    if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) {
+      return res.status(400).json({ ok: false, error: 'A senha do administrador deve ter de 8 a 20 caracteres, com maiúscula, minúscula, número e caractere especial.' });
+    }
     await store.upsertAdmin(email, hashPassword(password), true);
     res.json({ ok: true, message: 'Administrador cadastrado pela equipe de suporte.' });
   } catch (err) {
     console.error('support admin:', err);
     res.status(500).json({ ok: false, error: 'Não foi possível cadastrar o administrador.' });
+  }
+});
+
+// ---------- Configurações master: marca da escola + funções do app ----------
+app.get('/api/support/settings', requireSupport, async (req, res) => {
+  try {
+    const schoolName = await store.getSetting('schoolName', '');
+    const logo = await store.getSetting('schoolLogo', '');
+    const features = await getFeatures();
+    res.json({ ok: true, schoolName: schoolName || '', logo: logo || '', features, defs: FEATURE_DEFS });
+  } catch (err) {
+    console.error('support settings:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível carregar as configurações.' });
+  }
+});
+
+app.put('/api/support/settings', requireSupport, async (req, res) => {
+  try {
+    let schoolName = await store.getSetting('schoolName', '');
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'schoolName')) {
+      schoolName = String(req.body.schoolName ?? '').trim().slice(0, 120);
+      await store.setSetting('schoolName', schoolName);
+    }
+    let logo = await store.getSetting('schoolLogo', '');
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'logo')) {
+      logo = String(req.body.logo ?? '');
+      if (logo && !/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/.test(logo)) logo = '';
+      if (logo.length > 600000) {
+        return res.status(413).json({ ok: false, error: 'Logotipo muito grande. Use uma imagem de até ~500 KB.' });
+      }
+      await store.setSetting('schoolLogo', logo);
+    }
+    const incoming = req.body?.features && typeof req.body.features === 'object' ? req.body.features : {};
+    const features = { ...(await getFeatures()) };
+    for (const def of FEATURE_DEFS) {
+      if (typeof incoming[def.key] === 'boolean') features[def.key] = incoming[def.key];
+    }
+    await store.setSetting('features', features);
+    res.json({ ok: true, schoolName, logo, features, message: 'Configurações da plataforma salvas.' });
+  } catch (err) {
+    console.error('support settings save:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível salvar as configurações.' });
+  }
+});
+
+// Remoção de administrador: mesma autorização do cadastro (sessão master ou chave).
+app.delete('/api/support/admins/:email', async (req, res) => {
+  const authorizedByKey = Boolean(SUPPORT_KEY) && req.headers['x-support-key'] === SUPPORT_KEY;
+  const token = readCookie(req, 'support_token');
+  const session = token && supportSessions.get(token);
+  const authorizedBySession = Boolean(session && session.exp > Date.now());
+  if (!authorizedByKey && !authorizedBySession) {
+    return res.status(403).json({ ok: false, error: 'Acesso de suporte não autorizado.' });
+  }
+  try {
+    const email = decodeURIComponent(String(req.params.email || '')).trim().toLowerCase();
+    const admins = await store.listAdmins();
+    if (admins.length <= 1) {
+      return res.status(400).json({ ok: false, error: 'O app precisa de pelo menos um administrador. Cadastre outro antes de remover este.' });
+    }
+    if (!admins.find((a) => a.email === email)) {
+      return res.status(404).json({ ok: false, error: 'Administrador não encontrado.' });
+    }
+    await store.removeAdmin(email);
+    for (const [tok, sess] of admSessions) if (sess.email === email) admSessions.delete(tok);
+    res.json({ ok: true, message: 'Administrador removido da plataforma.' });
+  } catch (err) {
+    console.error('remove admin:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível remover o administrador.' });
+  }
+});
+
+// Zona de perigo: apaga todos os dados de alunos, professores, trabalhos e
+// equipes. Mantém administradores, a marca da escola e as funções configuradas.
+app.post('/api/support/reset', requireSupport, async (req, res) => {
+  try {
+    if (String(req.body?.confirm || '').trim().toUpperCase() !== 'APAGAR') {
+      return res.status(400).json({ ok: false, error: 'Digite APAGAR exatamente como solicitado para confirmar a limpeza.' });
+    }
+    await store.resetAppData();
+    profSessions.clear();
+    admSessions.clear();
+    recoveryCodes.clear();
+    res.json({
+      ok: true,
+      message: 'Todos os alunos, professores, trabalhos, equipes, textos, bate-papos e conversas foram apagados. Administradores, identidade da escola e configurações de funções foram mantidos.'
+    });
+  } catch (err) {
+    console.error('support reset:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível concluir a limpeza dos dados.' });
+  }
+});
+
+// Visão geral total (somente leitura) da equipe de suporte.
+app.get('/api/support/overview', requireSupport, async (req, res) => {
+  try {
+    const professors = await store.listProfessors();
+    const admins = await store.listAdmins();
+    const students = await store.listStudents();
+    const memberships = await store.listMemberships();
+    const works = await store.listWorks();
+    const worksOut = [];
+    let teamsTotal = 0, membersTotal = 0, finishedTotal = 0;
+    for (const w of works) {
+      const teams = await store.listTeams(w.id);
+      const prof = await store.getProfessor(w.professorEmail);
+      teamsTotal += teams.length;
+      membersTotal += teams.reduce((n, t) => n + (Array.isArray(t.members) ? t.members.length : 0), 0);
+      finishedTotal += teams.filter(t => t.finished).length;
+      worksOut.push({
+        id: w.id, discipline: w.discipline, subject: w.subject, criteria: w.criteria,
+        startDate: w.startDate, dueDate: w.dueDate, status: w.status, createdAt: w.createdAt,
+        professor: prof
+          ? { email: prof.email, fullName: prof.fullName, school: prof.school, discipline: prof.discipline }
+          : { email: w.professorEmail },
+        teams: teams.map(t => ({
+          id: t.id, name: t.name, theme: t.theme, subtheme: t.subtheme,
+          selectedTitle: t.selectedTitle, finished: t.finished, submittedAt: t.submittedAt,
+          members: t.members, updatedAt: t.updatedAt
+        }))
+      });
+    }
+    res.json({
+      ok: true,
+      user: req.support.user,
+      counts: {
+        professors: professors.length, admins: admins.length, students: students.length,
+        works: works.length, teams: teamsTotal, members: membersTotal, finished: finishedTotal
+      },
+      professors: professors.map(p => ({ email: p.email, fullName: p.fullName, school: p.school, discipline: p.discipline, createdAt: p.createdAt })),
+      admins: admins.map(a => ({ email: a.email, provisional: a.provisional, createdAt: a.createdAt })),
+      students: students.map(s => ({ id: s.id, fullName: s.fullName, school: s.school, series: s.series, email: s.email, createdAt: s.createdAt })),
+      memberships,
+      works: worksOut
+    });
+  } catch (err) {
+    console.error('support overview:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível carregar a visão de suporte.' });
+  }
+});
+
+// Detalhe completo de uma equipe: texto, bate-papo e conversa com a IA.
+app.get('/api/support/teams/:id', requireSupport, async (req, res) => {
+  try {
+    const team = await store.getTeam(Number(req.params.id));
+    if (!team) return res.status(404).json({ ok: false, error: 'Equipe não encontrada.' });
+    const work = await store.getWork(team.workId);
+    const prof = work ? await store.getProfessor(work.professorEmail) : null;
+    res.json({
+      ok: true,
+      team,
+      work: work ? {
+        id: work.id, discipline: work.discipline, subject: work.subject, criteria: work.criteria,
+        startDate: work.startDate, dueDate: work.dueDate, proposal: work.proposal || {}
+      } : null,
+      professor: prof ? { email: prof.email, fullName: prof.fullName, school: prof.school, discipline: prof.discipline } : null
+    });
+  } catch (err) {
+    console.error('support team:', err);
+    res.status(500).json({ ok: false, error: 'Não foi possível carregar a equipe.' });
   }
 });
 
@@ -921,6 +1261,7 @@ io.on('connection', (socket) => {
 
   socket.on('chat', async ({ teamId, sender, text, time } = {}) => {
     try {
+      if ((await getFeatures()).teamChat === false) return;
       const team = await store.getTeam(Number(teamId));
       if (!team || !String(text || '').trim()) return;
       const msg = {
@@ -938,6 +1279,7 @@ io.on('connection', (socket) => {
   socket.on('doc-update', async ({ teamId, docContent, by } = {}) => {
     try {
       if (typeof docContent !== 'string' || docContent.length > 2000000) return;
+      if ((await getFeatures()).saveWork === false) return;
       const team = await store.getTeam(Number(teamId));
       if (!team || team.finished) return;
       await store.updateTeam(teamId, { docContent });
@@ -967,6 +1309,19 @@ function countOnline(room) {
       await store.upsertAdmin(process.env.ADMIN_EMAIL.toLowerCase(), hashPassword(process.env.ADMIN_PASSWORD), true);
       console.log(`Administrador provisório criado: ${process.env.ADMIN_EMAIL}`);
     }
+  }
+
+  if (SUPPORT_PASSWORD) {
+    const strong = SUPPORT_PASSWORD.length >= 10 &&
+      /[a-z]/.test(SUPPORT_PASSWORD) && /[A-Z]/.test(SUPPORT_PASSWORD) &&
+      /\d/.test(SUPPORT_PASSWORD) && /[^A-Za-z0-9\s]/.test(SUPPORT_PASSWORD);
+    if (!strong) {
+      console.warn('AVISO DE SEGURANÇA: SUPPORT_PASSWORD fraca. Use no mínimo 10 caracteres com maiúscula, minúscula, número e símbolo.');
+    } else {
+      console.log('Área de suporte reservada ativada em /suporte.html');
+    }
+  } else {
+    console.warn('SUPPORT_PASSWORD não definido: o login da página /suporte.html estará indisponível.');
   }
 
   server.listen(PORT, () => {
