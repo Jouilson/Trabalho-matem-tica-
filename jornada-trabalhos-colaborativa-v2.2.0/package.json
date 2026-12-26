@@ -1,0 +1,17 @@
+{
+  "name": "jornada-trabalhos-colaborativa",
+  "version": "2.2.0",
+  "description": "Plataforma colaborativa de trabalhos escolares por equipes: portal do aluno, painel do professor, páginas de trabalho por disciplina, administração geral e painel master da equipe de suporte (marca da escola, funções, administradores e limpeza de dados).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "socket.io": "^4.8.1"
+  }
+}

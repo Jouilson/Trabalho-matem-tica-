@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <title>Suporte Reservado — Trabalhos em Equipe 🛡️</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="p-3 md:p-6 flex flex-col items-center min-h-screen" style="background:linear-gradient(135deg,#0f172a 0%,#2e1065 55%,#1e1b4b 100%);">
+  <header class="text-center max-w-3xl w-full mb-5 text-white">
+    <span class="inline-block bg-red-900/50 border border-red-300/30 text-red-100 font-black px-4 py-1 rounded-full text-xs md:text-sm uppercase tracking-wide">
+      🛡️ Área reservada — Equipe de suporte
+    </span>
+    <h1 class="text-3xl md:text-4xl font-black font-comic drop-shadow-md mt-2">Painel de Suporte</h1>
+    <p class="text-purple-100/80 font-semibold text-sm mt-1">Acesso total de leitura à plataforma. Esta página não aparece nas áreas públicas do app.</p>
+  </header>
+
+  <main class="w-full max-w-5xl glass-card rounded-3xl p-5 md:p-7 space-y-5 bg-white/95">
+
+    <!-- ============ LOGIN RESERVADO ============ -->
+    <section id="screen-login" class="max-w-md mx-auto space-y-4 py-4">
+      <div class="text-center">
+        <span class="text-5xl">🔑</span>
+        <h2 class="text-2xl font-extrabold text-gray-900 font-comic mt-2">Acesso do Suporte</h2>
+        <p class="text-gray-600 text-sm">Credenciais exclusivas da equipe de suporte. Após 5 tentativas erradas, o acesso é bloqueado por 15 minutos.</p>
+      </div>
+      <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-3 text-xs text-red-900 font-semibold">
+        <i class="fa-solid fa-shield-halved"></i> Esta área é isolada dos logins de aluno, professor e administrador. O endereço não é indexado por buscadores e não há links para ele dentro do app.
+      </div>
+      <div>
+        <label class="field-label" for="sp-user"><i class="fa-solid fa-user-shield"></i> Usuário de suporte:</label>
+        <input type="text" id="sp-user" class="input-field" placeholder="usuário definido em SUPPORT_USER" autocomplete="username">
+      </div>
+      <div>
+        <label class="field-label" for="sp-password"><i class="fa-solid fa-key"></i> Senha exclusiva de suporte:</label>
+        <input type="password" id="sp-password" class="input-field" placeholder="Senha forte de pelo menos 10 caracteres" autocomplete="current-password">
+      </div>
+      <p id="sp-error" class="text-red-600 text-xs font-bold hidden"></p>
+      <button id="sp-btn" class="btn btn-primary w-full"><i class="fa-solid fa-key"></i> Entrar na área reservada</button>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section id="screen-dash" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl md:text-2xl font-black text-gray-900 font-comic">Visão completa da plataforma</h2>
+          <p class="text-xs text-gray-500">Logado como <b id="sp-user-name" class="text-purple-700"></b> · gestão master: leitura total, identidade da escola, funções, administradores e limpeza de dados.</p>
+        </div>
+        <button id="sp-logout" class="btn btn-red btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Encerrar sessão</button>
+      </div>
+
+      <div id="sp-cards" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <section class="bg-white rounded-2xl border border-purple-100 p-4 space-y-3">
+          <h3 class="font-black text-gray-900 font-comic"><i class="fa-solid fa-school text-purple-600"></i> Identidade da escola</h3>
+          <div>
+            <label class="field-label" for="set-school-name"><i class="fa-solid fa-tag"></i> Nome da escola:</label>
+            <input type="text" id="set-school-name" class="input-field" maxlength="120" placeholder="Ex.: Escola Municipal João Paulo II">
+          </div>
+          <div>
+            <label class="field-label"><i class="fa-solid fa-image"></i> Logotipo (PNG, JPG, WEBP ou SVG):</label>
+            <div class="flex items-center gap-3 flex-wrap">
+              <img id="set-logo-preview" alt="Logotipo atual" class="h-14 w-14 object-contain rounded-xl bg-gray-50 border hidden">
+              <input type="file" id="set-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="text-xs">
+              <button id="set-logo-clear" class="btn btn-gray btn-sm" type="button"><i class="fa-solid fa-xmark"></i> Remover logo</button>
+            </div>
+            <p class="text-[11px] text-gray-500 mt-1">A imagem é reduzida para no máximo 180 px para não pesar no banco.</p>
+          </div>
+          <p id="set-brand-msg" class="text-xs font-bold hidden"></p>
+          <button id="set-brand-save" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Salvar identidade</button>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-purple-100 p-4 space-y-3">
+          <h3 class="font-black text-gray-900 font-comic"><i class="fa-solid fa-toggle-on text-indigo-600"></i> Controle das funções do app</h3>
+          <p class="text-xs text-gray-500">Desmarque uma função para desativá-la em todo o app. O servidor bloqueia a função mesmo por chamada direta; marque de novo para reativar.</p>
+          <div id="set-flags" class="grid md:grid-cols-1 gap-1.5"></div>
+          <p id="set-flags-msg" class="text-xs font-bold hidden"></p>
+          <button id="set-flags-save" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Salvar funções</button>
+        </section>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-purple-100 p-4">
+          <h3 class="font-black text-gray-900 font-comic mb-2"><i class="fa-solid fa-chalkboard-user text-purple-600"></i> Professores</h3>
+          <div id="sp-professors" class="space-y-2 text-sm"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-purple-100 p-4">
+          <h3 class="font-black text-gray-900 font-comic mb-2"><i class="fa-solid fa-user-shield text-purple-600"></i> Administradores</h3>
+          <div id="sp-admins" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-purple-100 p-4">
+        <h3 class="font-black text-gray-900 font-comic mb-2"><i class="fa-solid fa-users text-pink-600"></i> Alunos cadastrados</h3>
+        <div id="sp-students" class="grid md:grid-cols-2 lg:grid-cols-3 gap-2 text-sm"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-purple-100 p-4">
+        <h3 class="font-black text-gray-900 font-comic mb-2"><i class="fa-solid fa-file-lines text-indigo-600"></i> Trabalhos e equipes</h3>
+        <div id="sp-works" class="space-y-4"></div>
+      </div>
+
+      <div id="sp-team-detail" class="hidden bg-slate-50 rounded-2xl border-2 border-purple-200 p-4 space-y-3"></div>
+
+      <div class="bg-gray-50 rounded-2xl border border-gray-200 p-4">
+        <h3 class="font-black text-gray-900 font-comic mb-1"><i class="fa-solid fa-user-plus text-green-700"></i> Cadastrar administrador (equipe de suporte)</h3>
+        <p class="text-xs text-gray-500 mb-3">Cria um administrador do app principal com a sessão de suporte ativa.</p>
+        <div class="grid md:grid-cols-[1fr_1fr_auto] gap-2">
+          <input type="email" id="na-email" class="input-field" placeholder="email do novo administrador" autocomplete="off">
+          <input type="password" id="na-password" class="input-field" placeholder="Senha: 8+ com maiúscula, minúscula, número e símbolo" autocomplete="new-password">
+          <button id="na-btn" class="btn btn-green btn-sm whitespace-nowrap"><i class="fa-solid fa-user-check"></i> Cadastrar</button>
+        </div>
+        <p id="na-msg" class="text-xs font-bold mt-2 hidden"></p>
+      </div>
+
+      <section class="bg-red-50 border-2 border-red-200 rounded-2xl p-4 space-y-3">
+        <h3 class="font-black text-red-800 font-comic"><i class="fa-solid fa-triangle-exclamation"></i> Zona de perigo — apagar todos os dados do app</h3>
+        <p class="text-xs text-red-900 font-semibold">
+          Apaga alunos, professores, trabalhos, equipes, textos, bate-papos e conversas com a IA.
+          São mantidos apenas os administradores, a identidade da escola e as funções ligadas/desligadas.
+        </p>
+        <div class="max-w-md">
+          <label class="field-label" for="reset-confirm"><i class="fa-solid fa-key"></i> Digite <b>APAGAR</b> exatamente para confirmar:</label>
+          <input type="text" id="reset-confirm" class="input-field" placeholder="APAGAR" autocomplete="off">
+        </div>
+        <p id="reset-msg" class="text-xs font-bold hidden"></p>
+        <button id="reset-btn" class="btn btn-red"><i class="fa-solid fa-trash-can"></i> Apagar todos os dados cadastrais e trabalhos</button>
+      </section>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script src="js/suporte.js"></script>
+</body>
+</html>
