@@ -8,6 +8,12 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#6d28d9">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 </head>
 <body class="p-3 md:p-6 flex flex-col items-center">
   <header class="text-center max-w-3xl w-full mb-5">
@@ -28,7 +34,7 @@
         <p class="text-gray-600 text-sm">Use o e-mail e a senha provisória cadastrados pela equipe de suporte.</p>
       </div>
       <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-xs text-blue-900 font-semibold">
-        <i class="fa-solid fa-info-circle"></i> Novos administradores só são cadastrados pela equipe de suporte do aplicativo.
+        <i class="fa-solid fa-info-circle"></i> Novos administradores só são cadastrados pela equipe de suporte do aplicativo, usando a chave <code>SUPPORT_KEY</code> do servidor.
       </div>
       <div>
         <label class="field-label" for="ad-email"><i class="fa-solid fa-envelope"></i> E-mail do administrador:</label>

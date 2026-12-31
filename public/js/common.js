@@ -148,3 +148,16 @@ function applyFeatureFlags() {
     });
   });
 }
+
+// Registro do Service Worker (PWA): permite "Instalar aplicativo" no
+// Chrome/Android e "Adicionar à Tela de Início" no Safari/iOS. Só roda em
+// contexto seguro (https ou localhost/127.0.0.1).
+if ('serviceWorker' in navigator) {
+  const seguro = location.protocol === 'https:' ||
+    /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (seguro) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => { /* sem suporte: seguir normal */ });
+    });
+  }
+}

@@ -56,6 +56,30 @@ function featureBlocked(res, label) {
 
 app.use(express.json({ limit: '5mb' }));
 
+// ---------- CORS (clientes Flutter Android/iOS/Desktop e PWA externa) ----------
+// Com cookies de sessão, refletimos a origem permitida e avisamos que as
+// credenciais são aceitas. Sem cabeçalho Origin (apps nativos), liberamos
+// com '*'; o WebSocket do Socket.io já tem sua própria política (origin '*').
+const ALLOWED_CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    if (!ALLOWED_CORS_ORIGINS.length || ALLOWED_CORS_ORIGINS.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Vary', 'Origin');
+    }
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
 // Cabeçalhos de segurança globais: não indexar, não permitir iframe, sem
 // vazamento de referenciador e sem interpretar MIME desconhecido.
 app.use((req, res, next) => {
@@ -1325,7 +1349,8 @@ function countOnline(room) {
   }
 
   server.listen(PORT, () => {
-    console.log(`Jornada de Trabalhos Colaborativa rodando na porta ${PORT} (${store.usingPg ? 'PostgreSQL' : 'memória local'})`);
+    const modoDados = store.usingPg ? 'PostgreSQL' : (store.usingFile ? 'arquivo local persistente' : 'memória local (dados somem ao reiniciar)');
+    console.log(`Jornada de Trabalhos Colaborativa rodando na porta ${PORT} (${modoDados})`);
   });
 })().catch((err) => {
   console.error('Falha ao inicializar o servidor:', err);
