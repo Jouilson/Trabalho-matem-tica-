@@ -1,0 +1,39 @@
+# Uso rápido em uma única VM (EC2): app + PostgreSQL.
+# Suba com:  docker compose --env-file .env up -d --build
+# Para produção em larga escala, prefira RDS como DATABASE_URL externa.
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: jornada-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://jornada:${DB_PASSWORD:-trocar-senha}@db:5432/jornada
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    container_name: jornada-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jornada
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-trocar-senha}
+      POSTGRES_DB: jornada
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jornada -d jornada"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
